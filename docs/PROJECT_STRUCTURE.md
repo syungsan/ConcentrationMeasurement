@@ -53,7 +53,8 @@ ConcentrationMeasurement/
 ├── .idea/                         # IDEのプロジェクト設定
 ├── ConcentrationMeasurement.iml   # IDE用のモジュール設定
 │
-└── mei_kara_mei_switch1.wav        # 処理完了の通知音
+└── assets/                        # アプリ共通の画像・音声
+    └── mei_kara_mei_switch1.wav    # 処理完了の通知音
 ```
 
 ## プログラムの構成

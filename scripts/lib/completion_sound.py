@@ -54,7 +54,7 @@ def _play_wsl_sound(sound: Path) -> None:
 
 
 def play_completion_sound() -> None:
-    sound = Path(__file__).resolve().parents[2] / "mei_kara_mei_switch1.wav"
+    sound = Path(__file__).resolve().parents[2] / "assets" / "mei_kara_mei_switch1.wav"
     try:
         if not sound.is_file():
             raise FileNotFoundError(f"音声ファイルが見つかりません: {sound}")
