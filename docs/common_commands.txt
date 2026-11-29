@@ -14,7 +14,7 @@ python scripts/04_extract_frames_assets.py --data_root datasets/{your_folder}
 python scripts/05_configure_research_dataset.py datasets/{your_folder} {school_name} {grade} {class_name} (normal or [after ab pilot_post]) --minutes-after 0
 
 # 評価者が1名だけの場合のトレーニング
-python scripts/07_train.py --data_roots datasets/{your_folder1},datasets/{your_folder2} --label_source individual --raters {raters} --mode (skeleton or fusion) --save_name models/{your_model_name}.pt --temporal transformer --lr 1e-4 (--include_pilot_post) --fusion_image_scale 0.5
+python scripts/07_train.py --data_roots datasets/{your_folder1},datasets/{your_folder2} --label_source individual --raters {raters} --mode (skeleton or fusion) --save_name models/{your_model_name}.pt --temporal transformer --lr 1e-4 (--include_pilot_post) --fusion_image_scale 0.5 --pose_features motion
 
 # 評価者が複数人でデータベースをマージする方法
 python scripts/tools/merge_rater_databases.py --base-db datasets/{your_folder}/db/dataset.sqlite --inputs returned_dbs/{your_filename1}.sqlite returned_dbs/{your_filename2}.sqlite --output merged/{your_filename}_merged.sqlite --overwrite
@@ -48,17 +48,17 @@ python scripts/07_train.py `
   --mode fusion --temporal transformer --T 10 --sample_strategy uniform `
   --image_roi upper_body --fusion_image_scale 0.5 --batch_size 16 `
   --lr 1e-4 --epochs 50 --situation_epochs 20 --split_unit window --augmentation standard `
-  --save_name outputs/merged_consensus_fusion.pt
+  --save_name outputs/merged_consensus_fusion.pt --pose_features motion
 
 # テストデータによるモデルの評価
-python scripts/tools/evaluate_labeled_dataset.py --model models/{your_model}.pt --data_roots datasets/{your_test_datasets} --label_source (individual or consensus) --raters {raters} --mode (skeleton or fusion) --situation-source predicted --output-dir outputs/{your_folder}
+python scripts/tools/evaluate_labeled_dataset.py --model models/{your_model}.pt --data_roots datasets/{your_test_datasets} --label_source (individual or consensus) --raters {raters} --mode (skeleton or fusion) --situation-source predicted --output-dir outputs/{your_folder} --db_paths merged/{your_merged.sqlite} `
 
 # 動画予測
 ## 目モザイク + 骨格線 + stable_id（おすすめ）
-python scripts/09_video_offline.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) (--data_root datasets/{your_folder} or --video inputs/{your_video}) --annotate_out outputs/annotated.mp4 --draw_skeleton --mosaic_eyes --stable_id --log_db outputs/pred_log.sqlite --sample_fps 2 --infer_step_sec 0.5 --face-inclusion --no-face-exclusion
+python scripts/09_video_offline.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) (--data_root datasets/{your_folder} or --video inputs/{your_video}) --annotate_out outputs/annotated.mp4 --draw_skeleton --mosaic_eyes --stable_id --log_db outputs/pred_log.sqlite --sample_fps 2 --infer_step_sec 0.5 --face-inclusion --face-db-path "{path_to_your_face_db}"
 
 ## stable_id を強めたいとき（交差が多い教室向け）
-python scripts/09_video_offline.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) (--data_root datasets/{your_folder} or --video inputs/{your_video}) --annotate_out outputs/annotated.mp4 --draw_skeleton --stable_id --stable_iou_min 0.10 --stable_w_iou 3.0 --stable_w_center 1.2 --log_db outputs/pred_log.sqlite --sample_fps 2 --infer_step_sec 0.5 --face-inclusion --no-face-exclusion
+python scripts/09_video_offline.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) (--data_root datasets/{your_folder} or --video inputs/{your_video}) --annotate_out outputs/annotated.mp4 --draw_skeleton --stable_id --stable_iou_min 0.10 --stable_w_iou 3.0 --stable_w_center 1.2 --log_db outputs/pred_log.sqlite --sample_fps 2 --infer_step_sec 0.5 --face-inclusion --face-db-path "{path_to_your_face_db}"
 
 # 各種解析
 ##
@@ -75,13 +75,13 @@ python scripts/13_ab_intervention_report.py --db outputs/pred_log.sqlite --outpu
 
 # リアルタイム予測
 ## stable_id + fullscreen toggle
-python scripts/08_realtime.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) --source 0 --show --fullscreen --stable_id --data_root realtime --no_face_exclusion --light-det --face-inclusion --no-face-exclusion
+python scripts/08_realtime.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) --source 0 --show --fullscreen --stable_id --data_root realtime --no_face_exclusion --light-det --face-inclusion --no-face-exclusion --face-db-path "{path_to_your_face_db}"
 
 ## stable_id + mosaic (skeleton/fusion)
-python scripts/08_realtime.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) --source 0 --show --stable_id --mosaic_eyes --data_root realtime --face-inclusion --no-face-exclusion
+python scripts/08_realtime.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) --source 0 --show --stable_id --mosaic_eyes --data_root realtime --face-inclusion --no-face-exclusion --face-db-path "{path_to_your_face_db}"
 
 ## tune stable matcher (more strict):
-python scripts/08_realtime.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) --source 0 --show --stable_id --stable_iou_min 0.10 --stable_w_iou 3.0 --stable_w_center 1.2 --data_root realtime --face-inclusion --no-face-exclusion
+python scripts/08_realtime.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) --source 0 --show --stable_id --stable_iou_min 0.10 --stable_w_iou 3.0 --stable_w_center 1.2 --data_root realtime --face-inclusion --no-face-exclusion --face-db-path "{path_to_your_face_db}"
 
 $trainingCommand = Get-Content "outputs/merged_consensus_cv/final_training_command.json" -Raw | ConvertFrom-Json
 $trainingProgram = $trainingCommand[0]

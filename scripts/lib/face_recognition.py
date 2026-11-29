@@ -6,8 +6,8 @@ from pathlib import Path
 
 from .devices import face_device, face_providers, face_context_id
 
-import cv2
 import numpy as np
+from .face_registration import padded_detection_image
 
 warnings.filterwarnings(
     "ignore",
@@ -17,7 +17,7 @@ warnings.filterwarnings(
 )
 
 
-def decide_face_exclusion(
+def confirm_face_identity(
     matches: list[str | None], min_matches: int, min_match_ratio: float,
 ) -> tuple[bool, str | None, int, float]:
     """全照合フレームに対する同一登録者の一致数・割合で判定する。"""
@@ -26,11 +26,11 @@ def decide_face_exclusion(
         return False, None, 0, 0.0
     name, count = Counter(detected).most_common(1)[0]
     ratio = count / len(matches) if matches else 0.0
-    excluded = count >= min_matches and ratio >= min_match_ratio
-    return excluded, name, count, ratio
+    confirmed = count >= min_matches and ratio >= min_match_ratio
+    return confirmed, name, count, ratio
 
 
-class FaceDbMatcher:
+class FaceIdentityMatcher:
     def __init__(
         self,
         db_path: Path,
@@ -91,18 +91,22 @@ class FaceDbMatcher:
         self.app.prepare(ctx_id=ctx_id, det_size=det_size)
 
     def match(self, image: np.ndarray) -> tuple[str | None, float]:
-        faces = self.app.get(image)
+        if image is None or image.size == 0:
+            return None, float("-inf")
+        # Preserve native pixels while reducing full-body portrait downscaling.
+        height, width = image.shape[:2]
+        head = image[:min(height, max(width, int(height * 0.55)))]
+        detection_image = head
+        faces = self.app.get(head)
         if not faces:
-            padded = cv2.copyMakeBorder(
-                image, 80, 80, 80, 80,
-                borderType=cv2.BORDER_CONSTANT,
-                value=(0, 0, 0),
-            )
-            padded = cv2.resize(padded, (640, 640))
-            faces = self.app.get(padded)
+            detection_image = image
+            faces = self.app.get(image)
+        if not faces:
+            detection_image = padded_detection_image(head)
+            faces = self.app.get(detection_image)
         if not faces:
             return None, float("-inf")
-        face = max(faces, key=lambda item: float(item.det_score))
+        face = select_person_face(faces, detection_image.shape[1])
         emb = np.asarray(face.normed_embedding, dtype=np.float32)
         scores = self.embs @ emb
         index = int(np.argmax(scores))
@@ -110,41 +114,64 @@ class FaceDbMatcher:
         return (self.labels[index] if score >= self.threshold else None), score
 
 
-class OnlineFaceExclusionTracker:
-    """追跡IDごとの直近顔照合結果から、一時的な除外状態を管理する。"""
+def select_person_face(faces, image_width):
+    """Prefer a large central face over a neighbour at the crop edge."""
+    def priority(face):
+        x1, y1, x2, y2 = np.asarray(face.bbox, dtype=float)
+        area = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+        offset = abs((x1 + x2) / 2 - image_width / 2) / max(image_width / 2, 1)
+        return area * max(0.0, float(face.det_score)) * max(0.0, 1 - offset) ** 2
+    return max(faces, key=priority)
+
+
+class OnlineFaceIdentityTracker:
+    """追跡IDごとの本人確定、児童名保持、除外判定を管理する。"""
 
     def __init__(
         self,
-        matcher: FaceDbMatcher,
+        matcher: FaceIdentityMatcher,
         *,
         min_matches: int,
         min_match_ratio: float,
         max_frames: int,
+        student_hold_frames: int = 8,
     ) -> None:
         self.matcher = matcher
         self.min_matches = int(min_matches)
         self.min_match_ratio = float(min_match_ratio)
         self.max_frames = max(1, int(max_frames))
+        self.student_hold_frames = max(0, int(student_hold_frames))
         self.history: dict[int, deque[str | None]] = {}
         self.names: dict[int, str] = {}
+        self.misses: dict[int, int] = {}
 
     def update(self, track_id: int, image: np.ndarray) -> tuple[bool, str | None]:
         history = self.history.setdefault(
             int(track_id), deque(maxlen=self.max_frames)
         )
         matched_name, _score = self.matcher.match(image)
+        previous = self.names.get(int(track_id), "")
+        if previous.startswith("include/") and matched_name is None:
+            misses = self.misses.get(int(track_id), 0) + 1
+            self.misses[int(track_id)] = misses
+            if misses <= self.student_hold_frames:
+                # Grace period applies to student labels only, never exclusions.
+                return True, previous
+            history.clear()
+        else:
+            self.misses[int(track_id)] = 0
         if (self.names.get(int(track_id), "").startswith("include/")
                 and matched_name is not None and matched_name != self.names[int(track_id)]):
             history.clear()
         history.append(matched_name)
-        excluded, name, _count, _ratio = decide_face_exclusion(
+        confirmed, name, _count, _ratio = confirm_face_identity(
             list(history), self.min_matches, self.min_match_ratio,
         )
-        if excluded and name is not None:
+        if confirmed and name is not None:
             self.names[int(track_id)] = name
-        elif not excluded:
+        elif not confirmed:
             self.names.pop(int(track_id), None)
-        return excluded, self.names.get(int(track_id))
+        return confirmed, self.names.get(int(track_id))
 
     def student_name(self, track_id: int) -> str | None:
         label = self.names.get(int(track_id), "")
@@ -159,9 +186,10 @@ class OnlineFaceExclusionTracker:
     def forget(self, track_id: int) -> None:
         self.history.pop(int(track_id), None)
         self.names.pop(int(track_id), None)
+        self.misses.pop(int(track_id), None)
 
 
-def update_auto_exclusion(
+def update_face_based_exclusion(
     conn,
     segment_id: int,
     *,

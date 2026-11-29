@@ -17,9 +17,7 @@ Eurydice (Core Ultra7 265k & RTX 5070)
 
 06_train.py
 fusion (transformer)
-所要時間: 00:27:51.33 (1671.33秒)
-fusion (gru)
-所要時間: 00:27:58.37 (1678.37秒)
+所要時間: 03:42:03.89 (13323.89秒)
 
 09_video_offline.py
 fusion (45min-transformer)
@@ -103,6 +101,8 @@ Orpheus (Ryzen7 5700X & RTX3060) Windows
 
 05_configure_research_dataset.py
 
+run_accuracy_experiments.py
+total elapsed=39:07:51 (140871.8s)
 
 06_train.py
 fusion (transformer)

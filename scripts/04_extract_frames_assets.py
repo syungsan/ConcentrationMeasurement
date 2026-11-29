@@ -13,10 +13,10 @@ import numpy as np
 from ultralytics import YOLO
 
 from lib.db import connect, init_db
-from lib.face_exclusion import (
-    FaceDbMatcher,
-    decide_face_exclusion,
-    update_auto_exclusion,
+from lib.face_recognition import (
+    FaceIdentityMatcher,
+    confirm_face_identity,
+    update_face_based_exclusion,
 )
 from lib.video import read_frame_at
 from lib.runroot import get_data_root, rpath  # 既に追加済みの想定
@@ -112,9 +112,10 @@ def main():
         face_db_path = rpath(repo_root, str(facecfg.get("db_path", "models/face_db.npz")))
         if not face_db_path.exists():
             raise FileNotFoundError(f"face DB not found: {face_db_path}")
-        face_matcher = FaceDbMatcher(
+        face_matcher = FaceIdentityMatcher(
             face_db_path,
             threshold=float(facecfg.get("similarity_threshold", 0.50)),
+            det_size=tuple(facecfg.get("det_size", [640, 640])),
             device=str(facecfg.get("device", "auto")),
         )
         print(f"face exclusion: enabled, DB={face_db_path}")
@@ -174,12 +175,12 @@ def main():
                     if image is not None:
                         images.append(image)
                 matches = [face_matcher.match(image)[0] for image in images]
-                excluded, name, count, ratio = decide_face_exclusion(
+                excluded, name, count, ratio = confirm_face_identity(
                     matches,
                     int(facecfg.get("min_matches", 2)),
                     float(facecfg.get("min_match_ratio", 0.50)),
                 )
-                update_auto_exclusion(
+                update_face_based_exclusion(
                     conn, seg_id, excluded=excluded, matched_name=name,
                 )
                 if excluded:
@@ -268,12 +269,12 @@ def main():
 
         if face_matcher is not None:
             matches = [face_matcher.match(image)[0] for image in face_images]
-            excluded, name, count, ratio = decide_face_exclusion(
+            excluded, name, count, ratio = confirm_face_identity(
                 matches,
                 int(facecfg.get("min_matches", 2)),
                 float(facecfg.get("min_match_ratio", 0.50)),
             )
-            update_auto_exclusion(
+            update_face_based_exclusion(
                 conn, seg_id, excluded=excluded, matched_name=name,
             )
             if excluded:

@@ -90,7 +90,7 @@ scripts/
 │   ├── infer.py                       # 推論用の共通処理
 │   ├── seq_buffer.py                  # 人物別の時系列データを保持
 │   ├── situation.py                   # 授業状況の取り扱い
-│   ├── face_exclusion.py              # 顔照合による登録人物の除外
+│   ├── face_recognition.py            # 共通顔認証：本人照合・児童名保持・登録人物の除外
 │   ├── devices.py                     # CPU・CUDA・MPSなどの選択
 │   ├── platform_tools.py              # OS別の動画ツール探索
 │   ├── runroot.py                     # プロジェクト・データの基準パス管理
@@ -145,7 +145,7 @@ docs/
 
 tests/
 ├── test_accuracy_improvements.py                # 精度改善・学習オプションのテスト
-├── test_face_exclusion.py                       # 顔照合による除外処理のテスト
+├── test_face_recognition.py                     # 顔認証・児童名保持・除外処理のテスト
 ├── test_face_registration.py                    # 顔登録用画像処理のテスト
 ├── test_rater_timeseries.py                     # 採点結果の時系列集計のテスト
 ├── test_rating_clips.py                         # 採点区間の結合処理のテスト

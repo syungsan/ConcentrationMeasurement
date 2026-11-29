@@ -25,7 +25,7 @@ from ultralytics import YOLO
 from lib.platform_tools import find_video_tool
 from lib.image_roi import image_model_crop
 from lib.student_label import draw_person_name
-from lib.face_exclusion import FaceDbMatcher, OnlineFaceExclusionTracker
+from lib.face_recognition import FaceIdentityMatcher, OnlineFaceIdentityTracker
 from lib.runroot import get_data_root, rpath
 from lib.infer import (
     load_ckpt, load_situation_model, build_image_tf, predict_score,
@@ -595,6 +595,10 @@ def open_log_db(path: Path) -> sqlite3.Connection:
 def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("--face-inclusion", "--face_inclusion", action="store_true", help="登録児童の名前を表示・記録する")
+    ap.add_argument(
+        "--face-db-path", "--face_db_path", type=Path,
+        help="顔照合用の .npz ファイル。config.yaml の face_exclusion.db_path を上書きする。相対パスはカレントディレクトリが基準。",
+    )
     ap.add_argument("--no-face-exclusion", "--no_face_exclusion", action="store_true")
 
     ap.add_argument("--ckpt", type=str, required=True, help="学習済みckpt (.pt)")
@@ -761,19 +765,24 @@ def main():
     face_cfg = ycfg.get("face_exclusion", {})
     use_exclusion = not args.no_face_exclusion and bool(face_cfg.get("enabled", False))
     if use_exclusion or args.face_inclusion:
-        face_db_path = (repo_root / str(face_cfg.get("db_path", "models/face_db.npz"))).resolve()
+        face_db_path = args.face_db_path
+        if face_db_path is None:
+            face_db_path = repo_root / str(face_cfg.get("db_path", "models/face_db.npz"))
+        face_db_path = face_db_path.resolve()
         if not face_db_path.exists():
             raise FileNotFoundError(f"face DB not found: {face_db_path}")
-        face_tracker = OnlineFaceExclusionTracker(
-            FaceDbMatcher(
+        face_tracker = OnlineFaceIdentityTracker(
+            FaceIdentityMatcher(
                 face_db_path,
                 inclusion=args.face_inclusion, exclusion=use_exclusion,
                 threshold=float(face_cfg.get("similarity_threshold", 0.50)),
+                det_size=tuple(face_cfg.get("det_size", [640, 640])),
                 device=str(face_cfg.get("device", args.device)),
             ),
             min_matches=int(face_cfg.get("min_matches", 2)),
             min_match_ratio=float(face_cfg.get("min_match_ratio", 0.50)),
             max_frames=int(face_cfg.get("max_frames", 8)),
+            student_hold_frames=int(face_cfg.get("student_hold_frames", 8)),
         )
         print(f"face exclusion={use_exclusion}, inclusion={args.face_inclusion}, DB={face_db_path}")
 

@@ -41,6 +41,8 @@ face_exclusion:
   db_path: "models/face_db.npz"
   device: "auto"  # Windows: CUDA when available; Mac: CPU for InsightFace
   similarity_threshold: 0.50  # ArcFace cosine similarity（誤除外を避けるため高め）
+  det_size: [640, 640]        # 顔検出入力サイズ。小さい顔が多い場合は [1024, 1024] と比較
+  student_hold_frames: 8     # 児童名確定後、照合失敗時に保持する照合回数（2fpsで約4秒）。別人一致時は即再確認
   min_matches: 2              # 同一登録者に一致する最低フレーム数
   min_match_ratio: 0.50       # セグメント内サンプル全体に占める最低一致率
-  max_frames: 8               # 1セグメントで照合する最大フレーム数
+  max_frames: 8               # 動画・リアルタイムでは直近の照合履歴数。素材抽出ではセグメントの最大照合数

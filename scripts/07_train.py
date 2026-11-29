@@ -119,6 +119,13 @@ def write_line_plot(
     ax.set_ylabel(y_label)
     if plotted:
         ax.legend(loc="best")
+    else:
+        message = (
+            "Validation disabled for all-data training"
+            if rows and all(row.get("no_validation") for row in rows)
+            else "No finite metric values available"
+        )
+        ax.text(0.5, 0.5, message, transform=ax.transAxes, ha="center", va="center")
     fig.tight_layout()
     save_figure(fig, path, dpi=160)
     plt.close(fig)
@@ -165,7 +172,7 @@ def write_training_artifacts(
         write_line_plot(
             report_dir / f"situation_{mode}_loss.png",
             rows,
-            [("val_loss", "val_loss")],
+            [("train_loss", "train_loss"), ("val_loss", "val_loss")],
             title=f"Situation Loss ({mode})",
             y_label="loss",
         )
