@@ -13,8 +13,8 @@ python scripts/04_extract_frames_assets.py --data_root datasets/{your_folder}
 # 研究情報を設定
 python scripts/05_configure_research_dataset.py datasets/{your_folder} {school_name} {grade} {class_name} (normal or [after ab pilot_post]) --minutes-after 0
 
-# 評価者が1名だけの場合のトレーニング
-python scripts/07_train.py --data_roots datasets/{your_folder1},datasets/{your_folder2} --label_source individual --raters {raters} --mode (skeleton or fusion) --save_name models/{your_model_name}.pt --temporal transformer --lr 1e-4 (--include_pilot_post) --fusion_image_scale 0.5 --pose_features motion
+# 評価者を指定した場合のトレーニング
+python scripts/07_train.py --data_roots datasets/{your_folder1},datasets/{your_folder2} --label_source individual --raters {raters} --mode (skeleton or fusion) --save_name models/{your_model_name}.pt --temporal transformer --lr 1e-4 --include_pilot_post --fusion_image_scale 0.5 --pose_features motion --epochs 50 --situation_epochs 20 --image_roi upper_body --batch_size 16 --mode fusion --split_unit window --augmentation standard
 
 # 評価者が複数人でデータベースをマージする方法
 python scripts/tools/merge_rater_databases.py --base-db datasets/{your_folder}/db/dataset.sqlite --inputs returned_dbs/{your_filename1}.sqlite returned_dbs/{your_filename2}.sqlite --output merged/{your_filename}_merged.sqlite --overwrite
