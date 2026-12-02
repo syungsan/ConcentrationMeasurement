@@ -365,9 +365,14 @@ class FaceCaptureGUI:
         ttk.Label(frame, text="出力ルート:").grid(
             row=1, column=0, sticky="e", **pad
         )
+        out_frame = ttk.Frame(frame)
+        out_frame.grid(row=1, column=1, sticky="ew", **pad)
         ttk.Entry(
-            frame, textvariable=self.var_out_root, width=25
-        ).grid(row=1, column=1, sticky="w", **pad)
+            out_frame, textvariable=self.var_out_root, width=35
+        ).pack(side="left", fill="x", expand=True)
+        ttk.Button(
+            out_frame, text="参照...", command=self.select_out_root
+        ).pack(side="left", padx=5)
 
         # 収録時間
         ttk.Label(frame, text="収録時間(秒):").grid(
@@ -485,6 +490,18 @@ class FaceCaptureGUI:
             widget.config(state="disabled" if is_video else "normal")
         for widget in (self.entry_video, self.btn_video):
             widget.config(state="normal" if is_video else "disabled")
+
+    def select_out_root(self):
+        initial_dir = Path(self.var_out_root.get().strip() or DEFAULT_FACES_DIR).expanduser()
+        while not initial_dir.is_dir() and initial_dir != initial_dir.parent:
+            initial_dir = initial_dir.parent
+        path = filedialog.askdirectory(
+            parent=self.root,
+            title="出力ルートを選択",
+            initialdir=str(initial_dir),
+        )
+        if path:
+            self.var_out_root.set(path)
 
     def select_video(self):
         path = filedialog.askopenfilename(
