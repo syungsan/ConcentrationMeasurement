@@ -34,6 +34,7 @@ from lib.infer import (
 from lib.situation import SITUATIONS
 from lib.class_avg_graph import ClassAverageGraph
 from lib.pose_norm import normalize_pose_kpts
+from lib.track_continuity import TrackContinuity
 
 SITUATION_DISPLAY = ("listen", "write", "discuss")
 
@@ -838,6 +839,7 @@ def main():
     img_buf: Dict[int, Deque[torch.Tensor]] = {}
     pose_buf: Dict[int, Deque[np.ndarray]] = {}
     tracks: Dict[int, TrackState] = {}
+    continuity = TrackContinuity(max_gap_sec=min(2.0, float(args.max_age) / fps))
 
     class_avg_ema: Optional[float] = None
     class_avg_graph = ClassAverageGraph()
@@ -898,7 +900,9 @@ def main():
             xyxy = r.boxes.xyxy.cpu().numpy().astype(np.float32)
             confs = r.boxes.conf.cpu().numpy().astype(np.float32)
 
-        # --- update buffers/states using tracker tid ---
+        tids = np.asarray(continuity.assign(tids, xyxy, t), dtype=np.int32)
+
+        # --- update buffers/states using continuous track IDs ---
         for i, tid in enumerate(tids.tolist()):
             x1, y1, x2, y2 = xyxy[i].tolist()
             det_conf = float(confs[i])

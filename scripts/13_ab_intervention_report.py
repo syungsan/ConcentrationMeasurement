@@ -319,6 +319,36 @@ def situation_summary(course: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def standardization_details(sit_summary: pd.DataFrame) -> pd.DataFrame:
+    """Expose the exact event-level weights used for direct standardization."""
+    columns = [
+        "event_id", "video_path", "base_situation", "included", "pre_n_bins",
+        "post_n_bins", "pre_original_ratio", "applied_weight", "pre_mean_score",
+        "post_mean_score", "weighted_pre", "weighted_post", "weighted_effect",
+    ]
+    rows = []
+    for event_id, group in sit_summary.groupby("event_id"):
+        pre = group[group["phase"].eq("pre")].set_index("base_situation")
+        post = group[group["phase"].eq("post")].set_index("base_situation")
+        shared = [s for s in SITUATIONS if s in pre.index and s in post.index]
+        total = float(pre["n_bins"].sum())
+        shared_total = float(pre.loc[shared, "n_bins"].sum()) if shared else 0.0
+        for situation in SITUATIONS:
+            pre_bins = int(pre.at[situation, "n_bins"]) if situation in pre.index else 0
+            post_bins = int(post.at[situation, "n_bins"]) if situation in post.index else 0
+            included = situation in shared and shared_total > 0
+            weight = pre_bins / shared_total if included else np.nan
+            pre_mean = float(pre.at[situation, "mean_score"]) if pre_bins else np.nan
+            post_mean = float(post.at[situation, "mean_score"]) if post_bins else np.nan
+            rows.append([
+                event_id, str(group["video_path"].iloc[0]), situation, included,
+                pre_bins, post_bins, pre_bins / total if total > 0 else np.nan,
+                weight, pre_mean, post_mean, weight * pre_mean, weight * post_mean,
+                weight * (post_mean - pre_mean),
+            ])
+    return pd.DataFrame(rows, columns=columns)
+
+
 def effect_table(course: pd.DataFrame, sit_summary: pd.DataFrame) -> pd.DataFrame:
     rows: list[dict[str, object]] = []
     for event_id, event_rows in course.groupby("event_id"):
@@ -596,6 +626,7 @@ def build_workbook(
         "Events": events,
         "Time Course": course,
         "Situation Summary": sit_summary,
+        "Standardization Weights": standardization_details(sit_summary),
         "Effects": effects,
         "Cooldown Events": sensitivity_events,
         "Cooldown Summary": sensitivity_summary,
@@ -639,6 +670,7 @@ def build_workbook(
     dashboard["A14"] = (
         "AB中は立位・身体運動を含むため集中度効果の計算から除外しています。"
         "標準化効果はAB前のシチュエーション構成比をAB前後へ共通適用した差です。"
+        "計算方法と実際の適用比率はStandardization Weightsシートを参照してください。"
         "cooldownの長さで結論が変わらないか、Cooldown Summaryも必ず確認してください。"
         "1イベントだけの場合は記述的結果であり、因果効果の断定はできません。"
     )
@@ -713,11 +745,20 @@ def build_workbook(
     notes = [
         ("基本方針", "ABはシチュエーションではなく介入状態として扱います。元の聞く・書く・話し合うはbase_situationとして保持します。"),
         ("主要効果", "AB前のシチュエーション構成比を固定し、AB前後の各状況平均へ同じ重みを適用した標準化差です。"),
+        ("標準化する目的", "AB前後で「聞く・書く・話し合う」の構成比が変わった影響を抑え、同じ授業構成だった場合の集中度の前後差を比較するためです。"),
+        ("構成比の影響の例", "仮に「書く」でスコアが高く出やすい場合、AB後に「書く」が増えるだけで、各状況の集中度が変わらなくても全体平均は上がることがあります。標準化では前の比率を前後に共通適用し、この構成比の影響を抑えます。"),
+        ("標準化の解釈", "標準化で調整できるのは状況の構成比の違いです。時間経過、課題の難しさ、疲労などの影響は残るため、標準化した前後差のすべてをABの因果効果とは断定できません。未調整値と併せて確認してください。"),
+        ("標準化の手順", "イベントごとに、品質条件を満たすpre/post両方に存在する状況だけを採用します。状況別平均は有効ビンのトリム平均をビン間で単純平均した値です。"),
+        ("適用比率の式", "重みw(s) = preの状況sの有効ビン数 ÷ 前後共通状況のpre有効ビン数合計。前後とも同じ重みを掛けます。児童数やpostの構成比では重み付けしません。"),
+        ("標準化値の式", "標準化前 = Σ[w(s) × pre状況別平均]、標準化後 = Σ[w(s) × post状況別平均]、標準化効果 = 標準化後 − 標準化前。Dashboardはイベントごとの値の単純平均です。"),
+        ("比率の確認", "Standardization Weightsのpre_original_ratioは全pre対象状況に対する元の比率、applied_weightは共通状況内で再正規化した適用比率です。included=Falseの比率・寄与は空欄、共通状況がなければ標準化値も空欄です。"),
+        ("加重値の確認", "同シートのpre_n_bins/post_n_binsは有効ビン数、pre_mean_score/post_mean_scoreは状況別平均、weighted_pre/weighted_postは重み×平均、weighted_effectは効果への寄与です。各イベント内の寄与合計がEffectsの標準化値と一致します。"),
+        ("共通状況カバー率", "pre_weight_coverage = 共通状況のpre有効ビン数 ÷ 全pre対象状況の有効ビン数。1ビンに複数状況があれば状況ごとに数えるため、時間の割合とは必ずしも一致しません。"),
         ("AB中", "立位・運動のため、授業集中度の主要解析から除外します。Time Courseには参考値として残します。"),
         ("cooldown", f"主要設定はAB終了後{args.cooldown_sec:g}秒です。0～180秒の感度分析も出力します。"),
         ("時間集計", f"各児童内を{args.bin_sec:g}秒ごとに平均してから教室内を集約します。主要値は{args.trim_proportion:.0%}トリム平均です。"),
         ("品質条件", f"検出児童数が{args.min_tracks}人未満の時間ビンは主要集計から除外します。"),
-        ("推奨確認", "Dashboard、Effects、Situation Summary、Cooldown Summary、Time Courseの順に確認してください。"),
+        ("推奨確認", "Dashboard、Effects、Standardization Weights、Situation Summary、Cooldown Summary、Time Courseの順に確認してください。重み表は主要cooldown設定の値です。"),
         ("限界", "対照群のない単一授業の前後差は、時間経過・授業展開・測定誤差を完全には除けません。複数授業ではイベント単位CIを確認してください。"),
     ]
     for row, (label, text) in enumerate(notes, 4):
@@ -735,6 +776,12 @@ def build_workbook(
         if len(frame):
             style_table(ws, 3, end_row, 1, end_col)
         fit_columns(ws)
+        if sheet_name == "Standardization Weights":
+            ws["A2"] = "主要cooldownのイベント別内訳。計算式・列の意味はREADME参照。比率は前後で共通適用。"
+            for column_name in ("pre_original_ratio", "applied_weight"):
+                column = frame.columns.get_loc(column_name) + 1
+                for row in range(4, end_row + 1):
+                    ws.cell(row, column).number_format = "0.00%"
         if sheet_name in {"Effects", "Cooldown Summary"} and len(frame):
             numeric_start = 3
             numeric_end = end_row

@@ -21,6 +21,7 @@ from lib.face_recognition import FaceIdentityMatcher, OnlineFaceIdentityTracker
 from lib.runroot import get_data_root, rpath
 from lib.pose_norm import normalize_pose_kpts
 from lib.seq_buffer import MultiTrackBuffer
+from lib.track_continuity import TrackContinuity
 from lib.infer import (
     load_ckpt, load_situation_model, build_image_tf, predict_score,
     predict_situation_probs, SituationProbabilitySmoother, clamp_1to7,
@@ -682,6 +683,7 @@ def main():
 
     buffers = MultiTrackBuffer(mode=args.mode, T=T, ttl_sec=float(args.ttl))
     latest: Dict[int, TrackDrawState] = {}
+    continuity = TrackContinuity(max_gap_sec=min(2.0, float(args.ttl)))
 
     mapper = None
     if args.stable_id:
@@ -748,6 +750,7 @@ def main():
                     xyxy = r.boxes.xyxy.cpu().numpy().astype(np.float32)
                     confs = r.boxes.conf.cpu().numpy().astype(np.float32)
                     tids = r.boxes.id.cpu().numpy().astype(int)
+                    tids = np.asarray(continuity.assign(tids, xyxy, t), dtype=int)
 
                     for i, tid in enumerate(tids.tolist()):
                         ensure_track(conn, video_id, int(tid))
