@@ -73,6 +73,9 @@ python scripts/tools/make_situation_bg_chart.py --input outputs/agg_timeseries_s
 ##
 python scripts/13_ab_intervention_report.py --db outputs/pred_log.sqlite --output outputs/ab_intervention_report.xlsx
 
+## 個人が特定できる場合
+python scripts/14_individual_concentration_report.py --db outputs/pred_log.sqlite --output outputs/individual_report.xlsx
+
 # リアルタイム予測
 ## stable_id + fullscreen toggle
 python scripts/08_realtime.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) --source 0 --show --fullscreen --stable_id --data_root realtime --no_face_exclusion --light-det --face-inclusion --no-face-exclusion --face-db-path "{path_to_your_face_db}"

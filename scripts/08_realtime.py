@@ -17,7 +17,6 @@ from ultralytics import YOLO
 from lib.db import connect, init_db, upsert_video, ensure_track
 from lib.image_roi import image_model_crop
 from lib.student_label import draw_person_name
-from lib.face_recognition import FaceIdentityMatcher, OnlineFaceIdentityTracker
 from lib.runroot import get_data_root, rpath
 from lib.pose_norm import normalize_pose_kpts
 from lib.seq_buffer import MultiTrackBuffer
@@ -467,6 +466,10 @@ class TrackDrawState:
 # -------------------------
 def parse_args():
     ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--no-face-recognition", "--no_face_recognition", action="store_true",
+        help="顔照合による除外と児童名の表示・記録を無効化し、顔DBを読み込まない",
+    )
     ap.add_argument("--face-inclusion", "--face_inclusion", action="store_true", help="登録児童の名前を表示・記録する")
     ap.add_argument(
         "--face-db-path", "--face_db_path", type=Path,
@@ -608,8 +611,15 @@ def main():
 
     face_tracker = None
     face_cfg = cfg.get("face_exclusion", {})
-    use_exclusion = not args.no_face_exclusion and bool(face_cfg.get("enabled", False))
-    if use_exclusion or args.face_inclusion:
+    use_inclusion = not args.no_face_recognition and args.face_inclusion
+    use_exclusion = (
+        not args.no_face_recognition and not args.no_face_exclusion
+        and bool(face_cfg.get("enabled", False))
+    )
+    if args.no_face_recognition:
+        print("face recognition: disabled by --no-face-recognition")
+    elif use_exclusion or use_inclusion:
+        from lib.face_recognition import FaceIdentityMatcher, OnlineFaceIdentityTracker
         face_db_path = args.face_db_path
         if face_db_path is None:
             face_db_path = repo_root / str(face_cfg.get("db_path", "models/face_db.npz"))
@@ -619,7 +629,7 @@ def main():
         face_tracker = OnlineFaceIdentityTracker(
             FaceIdentityMatcher(
                 face_db_path,
-                inclusion=args.face_inclusion, exclusion=use_exclusion,
+                inclusion=use_inclusion, exclusion=use_exclusion,
                 threshold=float(face_cfg.get("similarity_threshold", 0.50)),
                 det_size=tuple(face_cfg.get("det_size", [640, 640])),
                 device=str(face_cfg.get("device", args.device)),
@@ -629,7 +639,7 @@ def main():
             max_frames=int(face_cfg.get("max_frames", 8)),
             student_hold_frames=int(face_cfg.get("student_hold_frames", 8)),
         )
-        print(f"face exclusion={use_exclusion}, inclusion={args.face_inclusion}, DB={face_db_path}")
+        print(f"face exclusion={use_exclusion}, inclusion={use_inclusion}, DB={face_db_path}")
     elif args.no_face_exclusion:
         print("face exclusion: disabled by --no-face-exclusion")
 
@@ -974,7 +984,7 @@ def main():
                 x1i, y1i, x2i, y2i = bb
 
                 show_id = int(tid_to_sid.get(int(tid), int(tid))) if mapper is not None else int(tid)
-                if args.face_inclusion and face_tracker.student_name(tid):
+                if use_inclusion and face_tracker.student_name(tid):
                     draw_person_name(frame, x1i, y1i, face_tracker.student_name(tid), args.label_scale)
                 if st.excluded:
                     cv2.rectangle(frame, (x1i, y1i), (x2i, y2i), (0, 128, 255), int(args.box_thick))

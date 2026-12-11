@@ -158,12 +158,13 @@ python scripts/08_realtime.py --ckpt models/your_model.pt --show --light-det
 既定は `[640, 640]` です。小さい顔が多い場合は `[1024, 1024]` と比較できますが、処理時間は増えます。
 類似度しきい値は従来の0.50を維持しています。実映像で名前の正解率・未表示率・処理時間を比較してください。
 
-通常の `08_realtime.py` のコマンドに `--no-face-exclusion` を追加します。
-`config.yaml` の `face_exclusion.enabled` より優先され、顔DBと顔認識モデルを
-読み込まず、顔照合による人物の除外を行いません。引数を省略すると従来どおり設定に従います。
+顔認証を完全に無効にするには、リアルタイム予測と動画予測のどちらでも `--no-face-recognition` を指定します。
+このオプションは `config.yaml` の `face_exclusion.enabled` と `--face-inclusion` に優先します。
+顔DBや顔認識モデルを読み込まず、顔照合による人物の除外と児童名の表示・記録を省きます。
 
 ```bash
-python scripts/08_realtime.py --ckpt models/your_model.pt --show --no-face-exclusion
+python scripts/08_realtime.py --ckpt models/your_model.pt --show --no-face-recognition
+python scripts/09_video_offline.py --ckpt models/your_model.pt --mode fusion --video inputs/your_video.mp4 --no-face-recognition
 ```
 
 `models/your_model.pt` は学習済みチェックポイントのパスに置き換えてください。
