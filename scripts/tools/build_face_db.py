@@ -103,11 +103,12 @@ def build_face_db(
     すでに「顔だけにクロップされた画像」から顔DBを作る。
 
     faces_dir/
-      ai/
-        face_ai_xxxx.png
-      bob/
-        0001.jpg
-        ...
+      includes/
+        student_name/
+          0001.jpg
+      excludes/
+        teacher_name/
+          0001.jpg
 
     という構成を想定。
     """
@@ -151,10 +152,10 @@ def build_face_db(
 
     entries = []
     for directory in sorted(faces_dir.iterdir()):
-        if directory.name in ("include", "exclude") and directory.is_dir():
+        if directory.name in ("includes", "excludes") and directory.is_dir():
             entries.extend((directory.name, person) for person in sorted(directory.iterdir()))
         else:
-            entries.append(("include" if faces_dir.name == "include" else "exclude", directory))
+            entries.append(("includes" if faces_dir.name == "includes" else "excludes", directory))
     for role, person_dir in entries:
         if not person_dir.is_dir():
             continue
@@ -221,7 +222,7 @@ def build_face_db(
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--faces_dir", type=str, default=str(DEFAULT_FACES_DIR),
-                        help="顔画像のルートディレクトリ (person_name/xxx.jpg ...)")
+                        help="顔画像のルートディレクトリ (includes/児童名/画像.jpg、excludes/除外対象者名/画像.jpg)")
     parser.add_argument("--out", type=str, default=str(DEFAULT_DB_PATH),
                         help="出力する npz パス")
     parser.add_argument("--device", type=str, default="auto",

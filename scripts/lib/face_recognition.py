@@ -58,22 +58,29 @@ class FaceIdentityMatcher:
         providers = face_providers(device)
         ctx_id = face_context_id(device)
 
-        data = np.load(db_path, allow_pickle=True)
-        self.names = [str(name) for name in data["names"].tolist()]
-        self.embs = np.asarray(data["embs"], dtype=np.float32)
+        with np.load(db_path, allow_pickle=True) as data:
+            self.names = [str(name) for name in data["names"].tolist()]
+            self.embs = np.asarray(data["embs"], dtype=np.float32)
+            roles = data["roles"] if "roles" in data else np.full(len(self.names), "excludes")
         if self.embs.ndim != 2 or len(self.names) != len(self.embs):
             raise RuntimeError(f"顔DBの形式が不正です: {db_path}")
-        roles = data["roles"].tolist() if "roles" in data else ["exclude"] * len(self.names)
-        if len(roles) != len(self.names) or any(role not in ("include", "exclude") for role in roles):
+
+        # Normalize legacy database roles at the read boundary.
+        role_aliases = {"include": "includes", "includes": "includes",
+                        "exclude": "excludes", "excludes": "excludes"}
+        if roles.shape != (len(self.names),):
             raise ValueError(f"Invalid face roles: {db_path}")
-        if inclusion and "include" not in roles:
-            raise ValueError("児童が未登録です。faces/include に採取し、build_face_db.py を実行してください。")
+        try:
+            roles = [role_aliases[role] for role in roles.tolist()]
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"Invalid face roles: {db_path}") from exc
+        if inclusion and "includes" not in roles:
+            raise ValueError("児童が未登録です。faces/includes に採取し、build_face_db.py を実行してください。")
         self.labels = [
-            ("include/" + name if inclusion else None) if role == "include"
+            ("includes/" + name if inclusion else None) if role == "includes"
             else (name if exclusion else None)
             for name, role in zip(self.names, roles)
         ]
-        data.close()
         norms = np.linalg.norm(self.embs, axis=1, keepdims=True)
         self.embs = self.embs / np.maximum(norms, 1e-12)
         self.threshold = float(threshold)
@@ -151,7 +158,7 @@ class OnlineFaceIdentityTracker:
         )
         matched_name, _score = self.matcher.match(image)
         previous = self.names.get(int(track_id), "")
-        if previous.startswith("include/") and matched_name is None:
+        if previous.startswith("includes/") and matched_name is None:
             misses = self.misses.get(int(track_id), 0) + 1
             self.misses[int(track_id)] = misses
             if misses <= self.student_hold_frames:
@@ -160,7 +167,7 @@ class OnlineFaceIdentityTracker:
             history.clear()
         else:
             self.misses[int(track_id)] = 0
-        if (self.names.get(int(track_id), "").startswith("include/")
+        if (self.names.get(int(track_id), "").startswith("includes/")
                 and matched_name is not None and matched_name != self.names[int(track_id)]):
             history.clear()
         history.append(matched_name)
@@ -175,7 +182,7 @@ class OnlineFaceIdentityTracker:
 
     def student_name(self, track_id: int) -> str | None:
         label = self.names.get(int(track_id), "")
-        return label.split("/", 1)[1] if label.startswith("include/") else None
+        return label.split("/", 1)[1] if label.startswith("includes/") else None
 
     def update_person(self, track_id, image):
         confirmed, name = self.update(track_id, image)

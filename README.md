@@ -143,7 +143,7 @@ python scripts/08_realtime.py --ckpt models/your_model.pt --show --light-det
 
 ## リアルタイム推論で顔認識による除外を省く
 
-顔認証は `scripts/lib/face_recognition.py` に共通化しています。
+顔DBの作成時は、`--faces_dir` で指定するフォルダの下に `includes/児童名/` と `excludes/除外対象者名/` を作り、顔画像を配置します。
 `08_realtime.py` と `09_video_offline.py` は `--face-inclusion` で登録児童名を表示・記録します。
 除外を省きながら児童名を表示する場合は `--no-face-exclusion --face-inclusion` を指定します。
 この場合、名前照合のため顔DBとモデルは読み込みます。

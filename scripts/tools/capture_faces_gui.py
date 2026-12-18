@@ -335,7 +335,7 @@ class FaceCaptureGUI:
         self.root.protocol("WM_DELETE_WINDOW", self.on_quit)
 
         # 各種変数
-        self.var_role = tk.StringVar(value="exclude")
+        self.var_role = tk.StringVar(value="excludes")
         self.var_name = tk.StringVar()
         self.var_out_root = tk.StringVar(value=str(DEFAULT_FACES_DIR))
         self.var_duration = tk.DoubleVar(value=30.0)
@@ -470,7 +470,7 @@ class FaceCaptureGUI:
         btn_frame = ttk.Frame(frame)
         role_frame = ttk.Frame(frame)
         role_frame.grid(row=8, column=1, sticky="w", **pad)
-        for role, label in (("exclude", "除外（先生・部外者）"), ("include", "含める（児童）")):
+        for role, label in (("excludes", "除外（先生・部外者）"), ("includes", "含める（児童）")):
             ttk.Radiobutton(role_frame, text=label, value=role, variable=self.var_role).pack(side="left")
         btn_frame.grid(row=9, column=0, columnspan=2, pady=15)
 

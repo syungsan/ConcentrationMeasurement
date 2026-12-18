@@ -50,15 +50,38 @@ python scripts/07_train.py `
   --lr 1e-4 --epochs 50 --situation_epochs 20 --split_unit window --augmentation standard `
   --save_name outputs/merged_consensus_fusion.pt --pose_features motion
 
+# 新候補
+python scripts/07_train.py `
+    --data_roots $trainingRoots --db_paths $databasePaths `
+    --label_source consensus --min_raters 1 --include_pilot_post `
+    --mode fusion --temporal transformer `
+    --T 10 --sample_strategy uniform `
+    --image_roi upper_body --fusion_image_scale 0.5 `
+    --pose_features motion --temporal_pool mean `
+    --objective ordinal --ordered_ordinal --score_loss_weight 0.2 `
+    --augmentation standard --situation_profile shared `
+    --batch_size 16 --lr 1e-4 --weight_decay 1e-4 `
+    --backbone_lr_scale 0.1 --freeze_batchnorm `
+    --epochs 50 --lr_schedule plateau `
+    --situation_epochs 20 --situation_teacher_forcing 0 `
+    --split_unit window --val_ratio 0.2 `
+    --selection_metric mse --seed 42 `
+    --save_name outputs/merged_consensus_fusion_shared.pt
+
 # テストデータによるモデルの評価
 python scripts/tools/evaluate_labeled_dataset.py --model models/{your_model}.pt --data_roots datasets/{your_test_datasets} --label_source (individual or consensus) --raters {raters} --mode (skeleton or fusion) --situation-source predicted --output-dir outputs/{your_folder} --db_paths merged/{your_merged.sqlite} `
 
-# 動画予測
-## 目モザイク + 骨格線 + stable_id（おすすめ）
-python scripts/09_video_offline.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) (--data_root datasets/{your_folder} or --video inputs/{your_video}) --annotate_out outputs/annotated.mp4 --draw_skeleton --mosaic_eyes --stable_id --log_db outputs/pred_log.sqlite --sample_fps 2 --infer_step_sec 0.5 --face-inclusion --face-db-path "{path_to_your_face_db}"
-
-## stable_id を強めたいとき（交差が多い教室向け）
-python scripts/09_video_offline.py --ckpt models/{your_model}.pt --mode (skeleton or fusion) (--data_root datasets/{your_folder} or --video inputs/{your_video}) --annotate_out outputs/annotated.mp4 --draw_skeleton --stable_id --stable_iou_min 0.10 --stable_w_iou 3.0 --stable_w_center 1.2 --log_db outputs/pred_log.sqlite --sample_fps 2 --infer_step_sec 0.5 --face-inclusion --face-db-path "{path_to_your_face_db}"
+# 動画予測目 目モザイク + 骨格線 + stable_id（おすすめ）
+python scripts/09_video_offline.py `
+  --ckpt outputs/{your_model}.pt `
+  --mode (fusion or  skeleton) (--data_root datasets/{your_folder} or --video inputs/{your_video}) `
+  --sample_fps 2 --infer_step_sec 0.5 `
+  --score_alpha 0.3 --class_alpha 0.2 --situation_alpha 0.15 `
+  --stable_id `
+  --draw_skeleton --mosaic_eyes `
+  --face-inclusion --face-db-path "$faceDbPath" `
+  --annotate_out outputs/annotated.mp4 `
+  --log_db outputs/pred_log.sqlite
 
 # 各種解析
 ##

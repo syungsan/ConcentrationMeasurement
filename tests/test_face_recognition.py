@@ -36,7 +36,7 @@ class FaceRecognitionTests(unittest.TestCase):
         )
 
     def test_student_label_has_bounded_hold_without_excluding_student(self):
-        tracker = self.make_student_tracker(['include/a', 'include/a', None, None, None])
+        tracker = self.make_student_tracker(['includes/a', 'includes/a', None, None, None])
         for _ in range(4):
             self.assertEqual(tracker.update_person(1, None), (False, None))
         self.assertEqual(tracker.student_name(1), 'a')
@@ -44,7 +44,7 @@ class FaceRecognitionTests(unittest.TestCase):
         self.assertIsNone(tracker.student_name(1))
 
     def test_conflicting_identity_requires_fresh_confirmation(self):
-        tracker = self.make_student_tracker(['include/a', 'include/a', 'include/b', 'include/b'])
+        tracker = self.make_student_tracker(['includes/a', 'includes/a', 'includes/b', 'includes/b'])
         tracker.update_person(1, None)
         tracker.update_person(1, None)
         tracker.update_person(1, None)
@@ -53,7 +53,7 @@ class FaceRecognitionTests(unittest.TestCase):
         self.assertEqual(tracker.student_name(1), 'b')
 
     def test_student_reacquires_after_temporary_miss_and_forget_clears_state(self):
-        tracker = self.make_student_tracker(['include/a', 'include/a', None, 'include/a'])
+        tracker = self.make_student_tracker(['includes/a', 'includes/a', None, 'includes/a'])
         for _ in range(4):
             tracker.update_person(1, None)
         self.assertEqual(tracker.student_name(1), 'a')
@@ -64,7 +64,7 @@ class FaceRecognitionTests(unittest.TestCase):
         self.assertIsNone(tracker.student_name(1))
 
     def test_unconfirmed_student_is_not_held(self):
-        tracker = self.make_student_tracker(['include/a', None, None])
+        tracker = self.make_student_tracker(['includes/a', None, None])
         for _ in range(3):
             tracker.update_person(1, None)
             self.assertIsNone(tracker.student_name(1))
@@ -86,9 +86,9 @@ class FaceRecognitionTests(unittest.TestCase):
         matcher = FaceIdentityMatcher.__new__(FaceIdentityMatcher)
         matcher.app = Detector()
         matcher.embs = np.array([[1., 0.]])
-        matcher.labels = ['include/a']
+        matcher.labels = ['includes/a']
         matcher.threshold = .5
-        self.assertEqual(matcher.match(np.full((400, 100, 3), 200, np.uint8)), ('include/a', 1.0))
+        self.assertEqual(matcher.match(np.full((400, 100, 3), 200, np.uint8)), ('includes/a', 1.0))
         self.assertEqual(calls[0].shape, (220, 100, 3))
         self.assertEqual(calls[1].shape, (400, 100, 3))
         y, x = np.where(calls[2][:, :, 0] > 100)
